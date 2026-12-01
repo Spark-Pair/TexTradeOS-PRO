@@ -131,6 +131,16 @@ export default function BusinessSetup() {
                   {form.logo_data && <button type="button" onClick={() => setForm((current) => ({ ...current, logo_data: "" }))} className="grid h-8 w-8 place-items-center rounded-xl border border-gray-300 bg-white text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-100" aria-label="Remove logo" title="Remove logo"><Trash2 size={14} aria-hidden="true" /></button>}
                 </div>
               </div>
+              <div className="grid gap-3 border-t border-gray-200 p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3">
+                  <span className="min-w-0"><strong className="block text-xs font-semibold text-gray-800">Transparent left banner panel</strong><span className="mt-0.5 block text-[11px] leading-4 text-gray-400">Removes the dark panel; its details print in black.</span></span>
+                  <AnimatedSwitch label="transparent invoice banner information panel" checked={form.invoice_banner_left_transparent === true} onChange={() => setForm((current) => ({ ...current, invoice_banner_left_transparent: current.invoice_banner_left_transparent !== true }))} />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3">
+                  <span className="min-w-0"><strong className="block text-xs font-semibold text-gray-800">Light table header</strong><span className="mt-0.5 block text-[11px] leading-4 text-gray-400">Invert the dark header to a light background with dark text.</span></span>
+                  <AnimatedSwitch label="light invoice table header" checked={form.invoice_table_header_light === true} onChange={() => setForm((current) => ({ ...current, invoice_table_header_light: current.invoice_table_header_light !== true }))} />
+                </label>
+              </div>
           </SectionCard>
 
           <SectionCard icon={Palette} title="Brand Color" description="Sets invoice colors." className="xl:h-[280px]" bodyClassName="flex flex-col justify-center p-5 xl:h-[210px]">
@@ -179,6 +189,10 @@ export default function BusinessSetup() {
             <label className="mt-3 flex cursor-pointer items-center justify-between gap-4 border-b border-gray-200 pb-4">
               <span className="min-w-0"><strong className="block text-sm font-semibold text-gray-800">Column borders</strong><span className="mt-0.5 block text-[11px] text-gray-400">Show vertical dividers in invoice items and summary totals.</span></span>
               <AnimatedSwitch label="invoice column borders" checked={form.invoice_column_borders_enabled === true} onChange={() => setForm((current) => ({ ...current, invoice_column_borders_enabled: current.invoice_column_borders_enabled !== true }))} />
+            </label>
+            <label className="mt-3 flex cursor-pointer items-center justify-between gap-4 border-b border-gray-200 pb-4">
+              <span className="min-w-0"><strong className="block text-sm font-semibold text-gray-800">Show DZN column</strong><span className="mt-0.5 block text-[11px] text-gray-400">Show dozens in invoice items and totals.</span></span>
+              <AnimatedSwitch label="show DZN column on invoices" checked={form.invoice_dzn_column_enabled !== false} onChange={() => setForm((current) => ({ ...current, invoice_dzn_column_enabled: current.invoice_dzn_column_enabled === false }))} />
             </label>
             <div className="pt-4">
               <p className="text-xs font-semibold text-gray-700">Box layout</p>

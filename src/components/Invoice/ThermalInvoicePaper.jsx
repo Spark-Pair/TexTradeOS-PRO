@@ -62,7 +62,7 @@ export default function ThermalInvoicePaper({ invoice, businessName = "", busine
   const summaryGroups = splitSummaryRows(summaryRows, summarySettings.summary_layout);
 
   return (
-    <article className={`thermal-invoice-paper ${customerVariant === "customer-2" ? "customer-two-invoice" : ""} ${business?.invoice_column_borders_enabled === true ? "invoice-column-borders" : ""}`} style={customerVariant === "customer-2" ? customerBrandStyle : undefined}>
+    <article className={`thermal-invoice-paper ${customerVariant === "customer-2" ? "customer-two-invoice" : ""} ${business?.invoice_column_borders_enabled === true ? "invoice-column-borders" : ""} ${business?.invoice_banner_left_transparent === true ? "customer-two-transparent-info" : ""} ${business?.invoice_table_header_light === true ? "customer-two-light-table-header" : ""}`} style={customerVariant === "customer-2" ? customerBrandStyle : undefined}>
       {customerVariant === "customer-2" && (
         <>
           <div className="customer-two-banner">
@@ -118,7 +118,7 @@ export default function ThermalInvoicePaper({ invoice, businessName = "", busine
             </div>
             <div className="thermal-item-grid">
               <span>Size: {article?.size || "-"}</span>
-              <span>DZN: {formatNumbers(article?.dzn, 1)}</span>
+              {business?.invoice_dzn_column_enabled !== false && <span>DZN: {formatNumbers(article?.dzn, 1)}</span>}
               <span>PCS: {formatNumbers(article?.pcs, 0)}</span>
               <span>Rate: {formatNumbers(article?.rate, 1)}</span>
               <span>Disc: {displayDiscount(article)}</span>
@@ -127,7 +127,7 @@ export default function ThermalInvoicePaper({ invoice, businessName = "", busine
           </div>
         ))}
         <div className="thermal-item-totals">
-          <span>Total Dozens: {formatNumbers(totalDzn, 1)}</span>
+          {business?.invoice_dzn_column_enabled !== false && <span>Total Dozens: {formatNumbers(totalDzn, 1)}</span>}
           <span>Total Pieces: {formatNumbers(totalPcs, 0)}</span>
         </div>
       </section>
