@@ -53,7 +53,7 @@ const getPrintStyle = (printMode = "a5") => `
   .customer-two-banner-info span:first-child { color:var(--customer-brand-accent-text,#7dd3fc); font-weight:800; }
   .customer-two-transparent-info .customer-two-banner { background:linear-gradient(90deg,transparent 0 42mm,#fff 42mm 100%); }
   .customer-two-transparent-info .customer-two-banner-info,.customer-two-transparent-info .customer-two-banner-info span,.customer-two-transparent-info .customer-two-banner-info span:first-child { color:#111827; }
-  .customer-two-watermark { position:absolute; z-index:0; inset:32mm 0 10mm; background-position:center; background-size:min(68mm,62%) auto; background-repeat:no-repeat; opacity:.045; pointer-events:none; }
+  .customer-two-watermark { position:absolute; z-index:0; inset:32mm 0 10mm; background-position:center; background-size:min(68mm,62%) auto; background-repeat:no-repeat; opacity:.070; pointer-events:none; }
   .customer-two-invoice .invoice-line-items { margin-top:7px; }
   .customer-two-invoice .invoice-table-wrap,.customer-two-invoice .invoice-totals-panel { border-color:var(--customer-brand-border,#5f7890); background:rgba(255,255,255,.12); box-shadow:0 2px 5px var(--customer-brand-shadow,rgba(7,55,99,.08)); }
   .customer-two-invoice .invoice-table th { padding-top:5px; padding-bottom:5px; border-color:var(--customer-brand-dark,#073763); background:var(--customer-brand-dark,#073763); color:#fff; text-transform:uppercase; }

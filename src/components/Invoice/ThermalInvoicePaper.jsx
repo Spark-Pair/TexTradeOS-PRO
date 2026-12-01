@@ -141,7 +141,7 @@ export default function ThermalInvoicePaper({ invoice, businessName = "", busine
       <footer className="thermal-footer">
         <p>Thank you for your business.</p>
         <p>TexTradeOS PRO by SparkPair</p>
-        <p>+92 316583 5495</p>
+        <p>+92 316 5825495</p>
       </footer>
     </article>
   );
