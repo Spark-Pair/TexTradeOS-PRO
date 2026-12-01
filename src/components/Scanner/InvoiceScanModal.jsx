@@ -375,6 +375,8 @@ export default function InvoiceScanModal({ isOpen, onClose, onApply, inventory =
   };
 
   const totalPackets = rows.reduce((sum, row) => sum + numberValue(row.quantity_pkt), 0);
+  const totalDiscountAmount = rows.reduce((sum, row) => sum + numberValue(row.discount_amount), 0);
+  const totalAmount = rows.reduce((sum, row) => sum + numberValue(row.amount), 0);
 
   const enableSound = async () => {
     try {
@@ -391,20 +393,20 @@ export default function InvoiceScanModal({ isOpen, onClose, onApply, inventory =
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      maxWidth="max-w-6xl"
+      maxWidth="max-w-[1500px]"
       title="Scan QR Labels"
       subtitle={`Each successful scan adds 1 packet; repeat scans increase the same row${contextLabel ? ` for this ${contextLabel}` : ""}`}
       footer={
         <div className="grid w-full gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-          <div className="min-w-0"><p className="text-xs font-medium text-gray-700">{rows.length} articles · {totalPackets} packets ready</p>{scanError && <p role="alert" className="mt-1 rounded-lg bg-red-50 px-2 py-1.5 text-xs font-medium leading-4 text-red-700">{scanError}</p>}</div>
+          <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"><span className="font-medium text-gray-700">{rows.length} {rows.length === 1 ? "article" : "articles"} · {totalPackets} {totalPackets === 1 ? "packet" : "packets"}</span>{rows.length > 0 && <><span className="text-gray-500">Discount <strong className="text-rose-700">−Rs {totalDiscountAmount.toFixed(2)}</strong></span><span className="font-semibold text-emerald-700">Net Rs {totalAmount.toFixed(2)}</span></>}</div>{scanError && <p role="alert" className="mt-1 rounded-lg bg-red-50 px-2 py-1.5 text-xs font-medium leading-4 text-red-700">{scanError}</p>}</div>
           <div className="flex w-full gap-2 sm:w-auto sm:gap-3">
             <Button outline variant="secondary" onClick={onClose}>Close</Button>
-            <Button icon={Plus} onClick={applyRows} disabled={rows.length === 0}>Add {totalPackets} Packets</Button>
+            <Button icon={Plus} onClick={applyRows} disabled={rows.length === 0}>Add {totalPackets} {totalPackets === 1 ? "Packet" : "Packets"}</Button>
           </div>
         </div>
       }
     >
-      <div className="grid min-w-0 gap-4 p-0.5 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-4 p-0.5 xl:grid-cols-[280px_minmax(0,1fr)]">
         <div className="grid min-w-0 content-start gap-3">
           <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5"><p className="text-xs font-semibold text-sky-900">POS scanner ready</p><p className="mt-0.5 text-xs text-sky-700">Connect a 2D USB/wireless scanner and scan directly. No field selection is needed.</p></div>
           {!cameraError ? <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-gray-300 bg-gray-950 p-3">
@@ -429,7 +431,18 @@ export default function InvoiceScanModal({ isOpen, onClose, onApply, inventory =
         </div>
 
         <div className="grid min-w-0 gap-2 md:hidden">
-          {rows.length === 0 ? <div className="rounded-xl border border-dashed border-gray-300 px-4 py-10 text-center"><p className="text-sm font-semibold text-gray-700">Ready to scan</p><p className="mt-1 text-xs text-gray-400">One accepted scan adds one packet.</p></div> : rows.map((row) => <div key={row._key} className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm"><div className="flex justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-gray-900">{row.description}</p><p className="text-xs font-medium text-teal-700">{row.article_no}</p></div><button type="button" onClick={() => setRows((current) => current.filter((item) => item._key !== row._key))} className="rounded-lg p-2 text-red-500"><Trash2 className="h-4 w-4" /></button></div><div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 pt-3"><div><p className="text-[10px] uppercase tracking-wide text-gray-400">Packet quantity</p><div className="mt-1 flex items-center rounded-xl border border-gray-200 bg-gray-50"><button type="button" onClick={() => updateRow(row._key, "quantity_pkt", String(Math.max(0, numberValue(row.quantity_pkt) - 1)))} className="h-9 w-10 text-lg font-semibold text-gray-600">−</button><strong className="min-w-10 text-center text-sm text-gray-900">{row.quantity_pkt}</strong><button type="button" onClick={() => updateRow(row._key, "quantity_pkt", String(numberValue(row.quantity_pkt) + 1))} className="h-9 w-10 text-lg font-semibold text-teal-700">+</button></div></div><div className="grid grid-cols-2 gap-4 text-right text-xs"><div><span className="text-gray-400">Pieces</span><p className="mt-1 font-semibold text-gray-800">{row.pcs}</p></div><div><span className="text-gray-400">Available</span><p className="mt-1 font-semibold text-emerald-700">{numberValue(inventory.find((item) => item.article_no === row.article_no)?.stock_pcs)}</p></div></div></div></div>)}
+          {rows.length === 0 ? <div className="rounded-xl border border-dashed border-gray-300 px-4 py-10 text-center"><p className="text-sm font-semibold text-gray-700">Ready to scan</p><p className="mt-1 text-xs text-gray-400">One accepted scan adds one packet.</p></div> : rows.map((row) => {
+            const isLatestScan = lastScanned?.article_no === row.article_no;
+            return <div key={row._key} className={`rounded-xl border bg-white p-3 shadow-sm ${isLatestScan ? "border-teal-400 ring-2 ring-teal-100" : "border-gray-200"}`}>
+              <div className="flex justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-gray-900">{row.description}</p>{isLatestScan && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">Just scanned</span>}</div><p className="text-xs font-medium text-teal-700">{row.article_no}</p></div><button type="button" onClick={() => setRows((current) => current.filter((item) => item._key !== row._key))} className="rounded-lg p-2 text-red-500"><Trash2 className="h-4 w-4" /></button></div>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+                <label className="col-span-2"><span className="text-xs font-semibold text-gray-700">Article discount <span className="font-normal text-gray-400">(% or Rs per piece)</span></span><input type="text" inputMode="decimal" value={row.discount || ""} onChange={(event) => updateRow(row._key, "discount", event.target.value)} placeholder="e.g. 5% or 5" className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 ${isLatestScan ? "border-teal-300" : "border-gray-300"}`} /></label>
+                <div><p className="text-[10px] uppercase tracking-wide text-gray-400">Packet quantity</p><div className="mt-1 inline-flex items-center rounded-xl border border-gray-200 bg-gray-50"><button type="button" onClick={() => updateRow(row._key, "quantity_pkt", String(Math.max(0, numberValue(row.quantity_pkt) - 1)))} className="h-9 w-10 text-lg font-semibold text-gray-600">−</button><strong className="min-w-10 text-center text-sm text-gray-900">{row.quantity_pkt}</strong><button type="button" onClick={() => updateRow(row._key, "quantity_pkt", String(numberValue(row.quantity_pkt) + 1))} className="h-9 w-10 text-lg font-semibold text-teal-700">+</button></div></div>
+                <div className="flex items-end justify-end gap-4 text-right text-xs"><div><span className="text-gray-400">Pieces</span><p className="mt-1 font-semibold text-gray-800">{row.pcs}</p></div><div><span className="text-gray-400">Available</span><p className="mt-1 font-semibold text-emerald-700">{numberValue(inventory.find((item) => item.article_no === row.article_no)?.stock_pcs)}</p></div></div>
+                <div className="col-span-2 flex justify-end gap-4 border-t border-gray-100 pt-2 text-xs"><span className="text-rose-700">Less Rs {Number(row.discount_amount || 0).toFixed(2)}</span><span className="font-semibold text-emerald-700">Net Rs {Number(row.amount || 0).toFixed(2)}</span></div>
+              </div>
+            </div>;
+          })}
         </div>
 
         <div className="hidden min-w-0 overflow-x-auto rounded-xl border border-gray-300 md:block">
@@ -442,14 +455,15 @@ export default function InvoiceScanModal({ isOpen, onClose, onApply, inventory =
                 <th className="px-3 py-2.5 text-left">Dzn</th>
                 <th className="px-3 py-2.5 text-left">Pieces</th>
                 <th className="px-3 py-2.5 text-left">Available</th>
+                <th className="min-w-40 px-3 py-2.5 text-left"><span className="block">Discount per piece</span><span className="mt-0.5 block font-normal text-gray-400">Rs amount or %</span></th>
                 <th className="w-12 px-3 py-2.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {rows.length === 0 ? (
-                <tr><td colSpan={7} className="px-7 py-12 text-center"><p className="text-sm font-semibold text-gray-700">Ready to scan</p><p className="mt-1 text-xs text-gray-400">Scanned packets appear here. One scan equals one packet.</p></td></tr>
+                <tr><td colSpan={8} className="px-7 py-12 text-center"><p className="text-sm font-semibold text-gray-700">Ready to scan</p><p className="mt-1 text-xs text-gray-400">Scanned packets appear here. One scan equals one packet.</p></td></tr>
               ) : rows.map((row) => (
-                <tr key={row._key}>
+                <tr key={row._key} className={lastScanned?.article_no === row.article_no ? "bg-teal-50" : ""}>
                   <td className="px-3 py-2.5 text-sm font-semibold text-gray-800">{row.article_no}</td>
                   <td className="px-3 py-2.5 text-sm text-gray-600">{row.description}</td>
                   {["quantity_pkt", "dzn", "pcs"].map((field) => (
@@ -458,6 +472,7 @@ export default function InvoiceScanModal({ isOpen, onClose, onApply, inventory =
                     </td>
                   ))}
                   <td className="px-3 py-2.5 text-xs text-gray-500">{numberValue(inventory.find((item) => item.article_no === row.article_no)?.stock_pcs)} pcs</td>
+                  <td className="px-3 py-2.5"><input type="text" inputMode="decimal" value={row.discount || ""} onChange={(e) => updateRow(row._key, "discount", e.target.value)} placeholder="e.g. 5 or 5%" aria-label={`Per piece discount for ${row.article_no}`} className="w-full min-w-28 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100" /><div className="mt-1 flex flex-wrap gap-x-2 text-[11px]"><span className="text-rose-700">Less Rs {Number(row.discount_amount || 0).toFixed(2)}</span><span className="font-semibold text-emerald-700">Net Rs {Number(row.amount || 0).toFixed(2)}</span></div></td>
                   <td className="px-2 py-2.5"><button type="button" onClick={() => setRows((current) => current.filter((item) => item._key !== row._key))} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remove ${row.article_no}`}><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               ))}

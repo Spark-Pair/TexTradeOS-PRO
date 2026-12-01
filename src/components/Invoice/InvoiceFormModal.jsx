@@ -241,35 +241,33 @@ const calculateArticle = (row) => {
     amount: Math.max(0, gross - discountAmount),
   };
 };
-const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0) => {
-  const gross_amount = rows.reduce(
-      (s, r) => s + Number(r.gross_amount || 0),
-      0,
-    ),
-    percent_discount_amount = rows.reduce(
-      (s, r) =>
-        s +
-        (r.discount_type === "percent" ? Number(r.discount_amount || 0) : 0),
-      0,
-    ),
-    rupee_discount_amount = rows.reduce(
-      (s, r) =>
-        s + (r.discount_type === "rupee" ? Number(r.discount_amount || 0) : 0),
-      0,
-    ),
-    total_discount_amount = percent_discount_amount + rupee_discount_amount,
-    net_amount = Math.max(0, gross_amount - total_discount_amount),
-    sales_return_amount = Math.min(
-      net_amount,
-      Math.max(0, numberValue(returnAmount)),
-    ),
-    total_amount = Math.max(0, net_amount - sales_return_amount),
-    received_amount = Math.max(0, numberValue(receivedAmount));
+const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0, invoiceDiscount = {}) => {
+  const gross_amount = rows.reduce((sum, row) => sum + Number(row.gross_amount || 0), 0);
+  const linePercentDiscount = rows.reduce((sum, row) => sum + (row.discount_type === "percent" ? Number(row.discount_amount || 0) : 0), 0);
+  const lineRupeeDiscount = rows.reduce((sum, row) => sum + (row.discount_type === "rupee" ? Number(row.discount_amount || 0) : 0), 0);
+  const lineNetAmount = Math.max(0, gross_amount - linePercentDiscount - lineRupeeDiscount);
+  const invoiceDiscountType = invoiceDiscount.type === "percent" ? "percent" : "rupee";
+  const invoiceDiscountValue = Math.max(0, numberValue(invoiceDiscount.value));
+  const invoiceDiscountAmount = invoiceDiscountValue > 0
+    ? invoiceDiscountType === "percent"
+      ? lineNetAmount * Math.min(100, invoiceDiscountValue) / 100
+      : Math.min(lineNetAmount, invoiceDiscountValue)
+    : 0;
+  const percent_discount_amount = linePercentDiscount + (invoiceDiscountType === "percent" ? invoiceDiscountAmount : 0);
+  const rupee_discount_amount = lineRupeeDiscount + (invoiceDiscountType === "rupee" ? invoiceDiscountAmount : 0);
+  const total_discount_amount = percent_discount_amount + rupee_discount_amount;
+  const net_amount = Math.max(0, gross_amount - total_discount_amount);
+  const sales_return_amount = Math.min(net_amount, Math.max(0, numberValue(returnAmount)));
+  const total_amount = Math.max(0, net_amount - sales_return_amount);
+  const received_amount = Math.max(0, numberValue(receivedAmount));
   return {
     gross_amount,
     percent_discount_amount,
     rupee_discount_amount,
     total_discount_amount,
+    invoice_discount_type: invoiceDiscountValue > 0 ? invoiceDiscountType : "",
+    invoice_discount_value: invoiceDiscountValue,
+    invoice_discount_amount: invoiceDiscountAmount,
     net_amount,
     sales_return_amount,
     received_amount,
@@ -479,6 +477,8 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
     [customers, setCustomers] = useState([]),
     [salesmanName, setSalesmanName] = useState(""),
     [articles, setArticles] = useState([]),
+    [invoiceDiscountType, setInvoiceDiscountType] = useState("percent"),
+    [invoiceDiscountValue, setInvoiceDiscountValue] = useState(""),
     [inventory, setInventory] = useState([]),
     [itemModal, setItemModal] = useState({ isOpen: false, article: null }),
     [scanModalOpen, setScanModalOpen] = useState(false),
@@ -619,6 +619,8 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
     });
     setSalesmanName("");
     setArticles([]);
+    setInvoiceDiscountType(invoice?.invoice_discount_type === "rupee" ? "rupee" : "percent");
+    setInvoiceDiscountValue(invoice?.invoice_discount_value ? String(invoice.invoice_discount_value) : "");
     setSalesReturnRows([]);
     setIncludeSalesReturn(false);
     setReturnAdjustment({ type: "none", value: "" });
@@ -655,6 +657,8 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
           setWalkIn({ customer_name: invoice.customer_name || "Walk-in Customer", person_name: invoice.walk_in_person || "", urdu_title: invoice.customer_urdu_title || "", phone_number: invoice.customer_phone || "", address: invoice.customer_address || "", city: "" });
           setSalesmanName(invoice.salesman_name || "");
           setArticles((invoice.articles || []).map((article) => calculateArticle({ ...article, _key: uuidv4(), is_direct_sale: !article.purchase_number })));
+          setInvoiceDiscountType(invoice.invoice_discount_type === "rupee" ? "rupee" : "percent");
+          setInvoiceDiscountValue(invoice.invoice_discount_value ? String(invoice.invoice_discount_value) : "");
           setInvoiceDate(invoice.invoice_date || todayInput());
         }
       })
@@ -763,8 +767,9 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
         calculatedArticles,
         salesReturnTotals.amount,
         invoice ? invoice.received_amount : (payment.received_now ? payment.amount : 0),
+        { type: invoiceDiscountType, value: invoiceDiscountValue },
       ),
-    [calculatedArticles, salesReturnTotals.amount, payment],
+    [calculatedArticles, salesReturnTotals.amount, payment, invoiceDiscountType, invoiceDiscountValue],
   );
   const selectedCustomer = useMemo(
     () =>
@@ -901,6 +906,9 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
       return next;
     });
     setScanModalOpen(false);
+  };
+  const updateArticleDiscount = (key, value) => {
+    setArticles((rows) => rows.map((row) => row._key === key ? calculateArticle({ ...row, discount: value }) : row));
   };
   const removeRow = (key) =>
     setArticles((rows) => rows.filter((r) => r._key !== key));
@@ -1308,7 +1316,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                         </button>
                       </div>
                     </div>
-                    <div className="mt-3 grid grid-cols-4 gap-2 border-t border-gray-100 pt-3 text-xs">
+                    <div className="mt-3 grid grid-cols-5 gap-2 border-t border-gray-100 pt-3 text-xs">
                       <div>
                         <span className="text-gray-400">Packets</span>
                         <p className="font-semibold">{a.quantity_pkt || 0}</p>
@@ -1321,6 +1329,10 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                         <span className="text-gray-400">Rate</span>
                         <p className="font-semibold">{a.rate.toFixed(2)}</p>
                       </div>
+                      <label className="col-span-2">
+                        <span className="text-gray-400">Discount (% or Rs/pc)</span>
+                        <input aria-label={`Discount for ${a.article_no || a.description}`} value={a.discount || ""} onChange={(event) => updateArticleDiscount(a._key, event.target.value)} placeholder="e.g. 5% or 5" className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-xs outline-none focus:border-teal-500" />
+                      </label>
                       <div className="text-right">
                         <span className="text-gray-400">Amount</span>
                         <p className="font-bold text-emerald-700">
@@ -1391,7 +1403,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                           {a.rate.toFixed(2)}
                         </td>
                         <td className="px-2 py-3 text-center text-sm">
-                          {a.discount || "-"}
+                          <input aria-label={`Discount for ${a.article_no || a.description}`} value={a.discount || ""} onChange={(event) => updateArticleDiscount(a._key, event.target.value)} placeholder="5% or 5" className="w-20 rounded-md border border-gray-300 px-2 py-1.5 text-center text-sm outline-none focus:border-teal-500" />
                         </td>
                         <td className="px-3 py-3 text-right text-sm font-semibold text-emerald-700">
                           {a.amount.toFixed(2)}
@@ -1443,6 +1455,17 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
               title="Return & Payment"
               subtitle="Record any sales return and the payment received with this invoice"
             />
+            <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-violet-200 bg-violet-50/70 p-3">
+              <div className="min-w-[150px] flex-1">
+                <label className="mb-1 block text-xs font-semibold text-gray-700">Invoice-wide discount</label>
+                <input type="number" min="0" step="0.01" max={invoiceDiscountType === "percent" ? 100 : undefined} value={invoiceDiscountValue} onChange={(event) => setInvoiceDiscountValue(event.target.value)} placeholder="0" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" />
+              </div>
+              <div className="flex rounded-lg border border-gray-300 bg-white p-1">
+                <button type="button" onClick={() => setInvoiceDiscountType("percent")} className={`rounded-md px-3 py-2 text-xs font-semibold ${invoiceDiscountType === "percent" ? "bg-violet-100 text-violet-800" : "text-gray-500"}`}>Percent %</button>
+                <button type="button" onClick={() => setInvoiceDiscountType("rupee")} className={`rounded-md px-3 py-2 text-xs font-semibold ${invoiceDiscountType === "rupee" ? "bg-violet-100 text-violet-800" : "text-gray-500"}`}>Fixed Rs</button>
+              </div>
+              <p className="w-full text-xs text-gray-500">Discount applied after article discounts: <strong className="text-violet-800">{invoiceTotals.invoice_discount_amount.toFixed(2)}</strong></p>
+            </div>
             <div className="grid gap-5">
               <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
                 <div className="flex items-center justify-between gap-3 bg-gray-50 px-4 py-3">
