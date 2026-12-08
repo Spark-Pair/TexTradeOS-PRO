@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
-import { Building2, Check, FileText, ImageUp, MapPin, Palette, Save, Trash2 } from "lucide-react";
+import { Building2, Check, FileText, ImageUp, MapPin, Palette, Printer, Save, Trash2 } from "lucide-react";
 import Input from "../components/Input";
 import Button from "../components/Button";
 import PageHeader from "../components/PageHeader";
@@ -9,6 +9,8 @@ import { useToast } from "../context/ToastContext";
 import useAuth from "../hooks/useAuth";
 import { updateMyBusiness } from "../api/business";
 import { DEFAULT_SUMMARY_SETTINGS, SUMMARY_FIELD_DEFINITIONS, normalizeSummarySettings } from "../components/Invoice/invoiceSummary";
+import StickerPreview from "../components/Purchase/StickerPreview";
+import { DEFAULT_STICKER_LAYOUT, normalizeStickerLayout, STICKER_LAYOUTS } from "../utils/stickerSettings";
 
 const fields = [
   ["name", "Business name", "e.g. Your Garments Store", true],
@@ -59,7 +61,7 @@ export default function BusinessSetup() {
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ primary_color: "#0b74b7", custom_invoice_enabled: false, summary_settings: DEFAULT_SUMMARY_SETTINGS, ...(user?.business || {}) });
+  const [form, setForm] = useState({ primary_color: "#0b74b7", custom_invoice_enabled: false, summary_settings: DEFAULT_SUMMARY_SETTINGS, sticker_layout: DEFAULT_STICKER_LAYOUT, ...(user?.business || {}) });
   const [saving, setSaving] = useState(false);
   const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   const selectLogo = (event) => {
@@ -89,6 +91,7 @@ export default function BusinessSetup() {
     } finally { setSaving(false); }
   };
   const primaryColor = /^#[0-9a-f]{6}$/i.test(form.primary_color || "") ? form.primary_color : "#0b74b7";
+  const stickerLayout = normalizeStickerLayout(form.sticker_layout);
   const summarySettings = normalizeSummarySettings(form.summary_settings);
   const updateSummarySetting = (key, value) => setForm((current) => ({ ...current, summary_settings: { ...normalizeSummarySettings(current.summary_settings), [key]: value } }));
   const toggleSummaryField = (key) => setForm((current) => {
@@ -177,6 +180,24 @@ export default function BusinessSetup() {
           </SectionCard>
         </div>
       </div>
+
+      <SectionCard icon={Printer} title="Article Stickers" description="Choose the printed sticker size and see its layout before printing." className="mt-2" bodyClassName="p-4 sm:p-5">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_auto]">
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-xs font-semibold text-gray-700">Sticker format</legend>
+            {Object.entries(STICKER_LAYOUTS).map(([value, option]) => <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 transition ${stickerLayout === value ? "border-[#127475] bg-teal-50/60 shadow-sm" : "border-gray-200 bg-white hover:bg-gray-50"}`}>
+              <input type="radio" name="sticker_layout" value={value} checked={stickerLayout === value} onChange={change} className="h-4 w-4 accent-[#127475]" />
+              <span className="min-w-0 flex-1"><strong className={`block text-xs font-semibold ${stickerLayout === value ? "text-[#127475]" : "text-gray-800"}`}>{option.label}</strong><small className="mt-0.5 block text-[10px] text-gray-400">{option.barcode ? "Code 128 barcode · no QR code" : "Current sticker with QR code"}</small></span>
+              {value === DEFAULT_STICKER_LAYOUT && <span className="rounded-full bg-gray-100 px-2 py-1 text-[9px] font-semibold text-gray-500">Default</span>}
+            </label>)}
+            <p className="mt-1 text-[11px] leading-4 text-gray-400">2″ × 1″ 2-up prints two separate article labels side by side on a 4″ × 1″ row.</p>
+          </fieldset>
+          <div className="min-w-0 rounded-2xl border border-gray-200 bg-gray-50 p-3 sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold text-gray-700">Sticker preview</p><p className="mt-0.5 text-[10px] text-gray-400">{STICKER_LAYOUTS[stickerLayout].label}{stickerLayout === "2x1_2up" ? " · two labels per row" : " · one label per row"}</p></div><span className="rounded-full bg-white px-2.5 py-1 text-[9px] font-semibold text-[#127475] shadow-sm">Live preview</span></div>
+            <StickerPreview layout={stickerLayout} businessName={form.name || "Your Business"} />
+          </div>
+        </div>
+      </SectionCard>
 
       <SectionCard icon={FileText} title="Invoice Summary" description="Choose the layout and visibility rules for invoice totals." className="mt-2" bodyClassName="p-3 sm:p-4">
         <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
