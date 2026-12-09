@@ -35,7 +35,7 @@ export default function InvoiceTable({ articles = [], invoice = null, totalAmoun
   const balanceAmount = Number(invoice?.balance_amount ?? Math.max(0, payableAmount - receivedAmount));
   const returnAmount = Number(invoice?.return_amount ?? Math.max(0, receivedAmount - payableAmount));
   const settings = normalizeSummarySettings(summarySettings);
-  const summaryRows = buildInvoiceSummaryRows({ invoice, settings, grossAmount, percentDiscountAmount, rupeeDiscountAmount, netAmount, salesReturnAmount, salesReturnPcs, receivedAmount, paymentMethod, payableAmount, balanceAmount, returnAmount });
+  const summaryRows = buildInvoiceSummaryRows({ invoice, settings, grossAmount, percentDiscountAmount, rupeeDiscountAmount, alterationAmount: Number(invoice?.alteration_amount || 0), netAmount, salesReturnAmount, salesReturnPcs, receivedAmount, paymentMethod, payableAmount, balanceAmount, returnAmount });
   const summaryGroups = splitSummaryRows(summaryRows, settings.summary_layout);
   const columnWidths = showDzn
     ? ["5%", "10%", "24%", "8%", "7%", "8%", "7%", "15%", "16%"]

@@ -241,7 +241,7 @@ const calculateArticle = (row) => {
     amount: Math.max(0, gross - discountAmount),
   };
 };
-const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0, invoiceDiscount = {}) => {
+const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0, invoiceDiscount = {}, alteration = {}) => {
   const gross_amount = rows.reduce((sum, row) => sum + Number(row.gross_amount || 0), 0);
   const linePercentDiscount = rows.reduce((sum, row) => sum + (row.discount_type === "percent" ? Number(row.discount_amount || 0) : 0), 0);
   const lineRupeeDiscount = rows.reduce((sum, row) => sum + (row.discount_type === "rupee" ? Number(row.discount_amount || 0) : 0), 0);
@@ -256,7 +256,11 @@ const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0, invo
   const percent_discount_amount = linePercentDiscount + (invoiceDiscountType === "percent" ? invoiceDiscountAmount : 0);
   const rupee_discount_amount = lineRupeeDiscount + (invoiceDiscountType === "rupee" ? invoiceDiscountAmount : 0);
   const total_discount_amount = percent_discount_amount + rupee_discount_amount;
-  const net_amount = Math.max(0, gross_amount - total_discount_amount);
+  const alterationPcs = Math.max(0, numberValue(alteration.pcs));
+  const alterationRate = Math.max(0, numberValue(alteration.rate));
+  const alterationInput = String(alteration.amount ?? "").trim();
+  const alteration_amount = Math.min(Math.max(0, gross_amount - total_discount_amount), alterationInput !== "" ? Math.max(0, numberValue(alterationInput)) : alterationPcs * alterationRate);
+  const net_amount = Math.max(0, gross_amount - total_discount_amount - alteration_amount);
   const sales_return_amount = Math.min(net_amount, Math.max(0, numberValue(returnAmount)));
   const total_amount = Math.max(0, net_amount - sales_return_amount);
   const received_amount = Math.max(0, numberValue(receivedAmount));
@@ -268,6 +272,9 @@ const calculateInvoiceTotals = (rows, returnAmount = 0, receivedAmount = 0, invo
     invoice_discount_type: invoiceDiscountValue > 0 ? invoiceDiscountType : "",
     invoice_discount_value: invoiceDiscountValue,
     invoice_discount_amount: invoiceDiscountAmount,
+    alteration_pcs: alterationPcs,
+    alteration_rate: alterationRate,
+    alteration_amount,
     net_amount,
     sales_return_amount,
     received_amount,
@@ -479,6 +486,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
     [articles, setArticles] = useState([]),
     [invoiceDiscountType, setInvoiceDiscountType] = useState("percent"),
     [invoiceDiscountValue, setInvoiceDiscountValue] = useState(""),
+    [alteration, setAlteration] = useState({ pcs: "", rate: "", amount: "" }),
     [inventory, setInventory] = useState([]),
     [itemModal, setItemModal] = useState({ isOpen: false, article: null }),
     [scanModalOpen, setScanModalOpen] = useState(false),
@@ -621,6 +629,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
     setArticles([]);
     setInvoiceDiscountType(invoice?.invoice_discount_type === "rupee" ? "rupee" : "percent");
     setInvoiceDiscountValue(invoice?.invoice_discount_value ? String(invoice.invoice_discount_value) : "");
+    setAlteration({ pcs: invoice?.alteration_pcs ? String(invoice.alteration_pcs) : "", rate: invoice?.alteration_rate ? String(invoice.alteration_rate) : "", amount: invoice?.alteration_amount ? String(invoice.alteration_amount) : "" });
     setSalesReturnRows([]);
     setIncludeSalesReturn(false);
     setReturnAdjustment({ type: "none", value: "" });
@@ -659,6 +668,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
           setArticles((invoice.articles || []).map((article) => calculateArticle({ ...article, _key: uuidv4(), is_direct_sale: !article.purchase_number })));
           setInvoiceDiscountType(invoice.invoice_discount_type === "rupee" ? "rupee" : "percent");
           setInvoiceDiscountValue(invoice.invoice_discount_value ? String(invoice.invoice_discount_value) : "");
+          setAlteration({ pcs: invoice.alteration_pcs ? String(invoice.alteration_pcs) : "", rate: invoice.alteration_rate ? String(invoice.alteration_rate) : "", amount: invoice.alteration_amount ? String(invoice.alteration_amount) : "" });
           setInvoiceDate(invoice.invoice_date || todayInput());
         }
       })
@@ -768,8 +778,9 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
         salesReturnTotals.amount,
         invoice ? invoice.received_amount : (payment.received_now ? payment.amount : 0),
         { type: invoiceDiscountType, value: invoiceDiscountValue },
+        alteration,
       ),
-    [calculatedArticles, salesReturnTotals.amount, payment, invoiceDiscountType, invoiceDiscountValue],
+    [calculatedArticles, salesReturnTotals.amount, payment, invoiceDiscountType, invoiceDiscountValue, alteration],
   );
   const selectedCustomer = useMemo(
     () =>
@@ -800,6 +811,9 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
       customer_address: selectedCustomer?.address || "",
       walk_in_person: customerMode === "walkin" ? walkIn.person_name : "",
       articles: calculatedArticles,
+      alteration_pcs: invoiceTotals.alteration_pcs,
+      alteration_rate: invoiceTotals.alteration_rate,
+      alteration_amount: invoiceTotals.alteration_amount,
       sales_return: {
         articles: salesReturnRows,
         adjustment: returnAdjustment,
@@ -829,6 +843,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
       salesReturnTotals,
       payment,
       invoiceTotals,
+      alteration,
     ],
   );
 
@@ -1466,6 +1481,18 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
               </div>
               <p className="w-full text-xs text-gray-500">Discount applied after article discounts: <strong className="text-violet-800">{invoiceTotals.invoice_discount_amount.toFixed(2)}</strong></p>
             </div>
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div className="mb-2">
+                <p className="text-sm font-semibold text-gray-800">Alteration deduction</p>
+                <p className="text-xs text-gray-500">Enter pieces and Rs per piece, or enter a total amount to subtract from this invoice.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="text-xs font-semibold text-gray-700">Alteration pcs<input type="number" min="0" step="1" value={alteration.pcs} onChange={(event) => setAlteration((current) => ({ ...current, pcs: event.target.value, amount: "" }))} placeholder="0" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-amber-500" /></label>
+                <label className="text-xs font-semibold text-gray-700">Rs per pc<input type="number" min="0" step="0.01" value={alteration.rate} onChange={(event) => setAlteration((current) => ({ ...current, rate: event.target.value, amount: "" }))} placeholder="0" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-amber-500" /></label>
+                <label className="text-xs font-semibold text-gray-700">Or total Rs<input type="number" min="0" step="0.01" value={alteration.amount} onChange={(event) => setAlteration((current) => ({ ...current, amount: event.target.value }))} placeholder="Use pcs × rate" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-amber-500" /></label>
+              </div>
+              <p className="mt-2 text-xs text-amber-800">Less Rs {invoiceTotals.alteration_amount.toFixed(2)} from invoice total</p>
+            </div>
             <div className="grid gap-5">
               <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
                 <div className="flex items-center justify-between gap-3 bg-gray-50 px-4 py-3">
@@ -1526,7 +1553,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                 />
                 {invoice ? <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">Recorded payments are preserved during invoice edits: {Number(invoice.received_amount || 0).toFixed(2)}</p> : <PaymentEditor payment={payment} onChange={setPayment} />}
               </div>
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-300 bg-gray-50 p-3 text-sm md:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-300 bg-gray-50 p-3 text-sm md:grid-cols-7">
                 <div>
                   <span className="text-gray-500">Sale</span>
                   <p className="font-semibold">
@@ -1542,6 +1569,10 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                   <p className="font-semibold text-red-600">
                     -{salesReturnTotals.amount.toFixed(2)}
                   </p>
+                </div>
+                <div>
+                  <span className="text-gray-500">Alteration</span>
+                  <p className="font-semibold text-amber-700">-{invoiceTotals.alteration_amount.toFixed(2)}</p>
                 </div>
                 <div>
                   <span className="text-gray-500">Payable</span>

@@ -58,7 +58,7 @@ export default function ThermalInvoicePaper({ invoice, businessName = "", busine
   const balanceAmount = Number(invoice?.balance_amount ?? Math.max(0, payableAmount - receivedAmount));
   const returnAmount = Number(invoice?.return_amount ?? Math.max(0, receivedAmount - payableAmount));
   const summarySettings = normalizeSummarySettings(summarySettingsOverride || business?.summary_settings);
-  const summaryRows = buildInvoiceSummaryRows({ invoice, settings: summarySettings, grossAmount, percentDiscountAmount, rupeeDiscountAmount, netAmount, salesReturnAmount, salesReturnPcs, receivedAmount, paymentMethod, payableAmount, balanceAmount, returnAmount });
+  const summaryRows = buildInvoiceSummaryRows({ invoice, settings: summarySettings, grossAmount, percentDiscountAmount, rupeeDiscountAmount, alterationAmount: Number(invoice?.alteration_amount || 0), netAmount, salesReturnAmount, salesReturnPcs, receivedAmount, paymentMethod, payableAmount, balanceAmount, returnAmount });
   const summaryGroups = splitSummaryRows(summaryRows, summarySettings.summary_layout);
 
   return (
