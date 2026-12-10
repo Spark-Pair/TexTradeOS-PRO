@@ -17,6 +17,29 @@ export default function InvoicePaper({
   summaryLabels = {},
 }) {
   const articles = invoice?.articles || invoice?.orders || [];
+  const pages = [];
+  let pageStart = 0;
+  while (articles.length - pageStart > 24) {
+    pages.push({ articles: articles.slice(pageStart, pageStart + 24), rowOffset: pageStart, hasTotals: false });
+    pageStart += 24;
+  }
+  const lastPageArticles = articles.slice(pageStart);
+  if (lastPageArticles.length > 19) {
+    const rowsWithoutTotals = lastPageArticles.slice(0, -1);
+    const totalPageArticle = lastPageArticles.at(-1);
+    pages.push({ articles: rowsWithoutTotals, rowOffset: pageStart, hasTotals: false });
+    pages.push({ articles: [totalPageArticle], rowOffset: pageStart + rowsWithoutTotals.length, hasTotals: true });
+  } else if (lastPageArticles.length > 0) {
+    pages.push({ articles: lastPageArticles, rowOffset: pageStart, hasTotals: true });
+  } else if (pages.length) {
+    const previousPage = pages.pop();
+    const rowsWithoutTotals = previousPage.articles.slice(0, -1);
+    const totalPageArticle = previousPage.articles.at(-1);
+    pages.push({ ...previousPage, articles: rowsWithoutTotals });
+    pages.push({ articles: [totalPageArticle], rowOffset: previousPage.rowOffset + rowsWithoutTotals.length, hasTotals: true });
+  } else {
+    pages.push({ articles: [], rowOffset: 0, hasTotals: true });
+  }
   const customerUrduTitle = String(invoice?.customer_urdu_title || "").trim();
   const salesmanName = String(invoice?.salesman_name || "").trim();
   const businessUrduTitle = String(business?.urdu_name || "").trim();
@@ -31,8 +54,8 @@ export default function InvoicePaper({
     .filter(Boolean)
     .join(" | ");
 
-  return (
-    <article className={`invoice-paper ${isLastCopy ? "last-copy" : ""} ${customerVariant === "customer-2" ? "customer-two-invoice" : ""} ${business?.invoice_column_borders_enabled === true ? "invoice-column-borders" : ""} ${business?.invoice_banner_left_transparent === true ? "customer-two-transparent-info" : ""} ${business?.invoice_table_header_light === true ? "customer-two-light-table-header" : ""}`} style={customerVariant === "customer-2" ? customerBrandStyle : undefined}>
+  return pages.map((page, pageIndex) => (
+    <article key={pageIndex} className={`invoice-paper invoice-print-page ${page.hasTotals ? "" : "invoice-print-continuation"} ${isLastCopy ? "last-copy" : ""} ${customerVariant === "customer-2" ? "customer-two-invoice" : ""} ${business?.invoice_column_borders_enabled === true ? "invoice-column-borders" : ""} ${business?.invoice_banner_left_transparent === true ? "customer-two-transparent-info" : ""} ${business?.invoice_table_header_light === true ? "customer-two-light-table-header" : ""}`} style={customerVariant === "customer-2" ? customerBrandStyle : undefined}>
       {customerVariant === "customer-2" && (
         <>
           <div className="customer-two-banner">
@@ -132,7 +155,11 @@ export default function InvoicePaper({
       </section>
 
       <InvoiceTable
-        articles={articles}
+        articles={page.articles}
+        rowOffset={page.rowOffset}
+        showTotals={page.hasTotals}
+        showSummary={page.hasTotals}
+        totalsArticles={articles}
         invoice={invoice}
         totalAmount={invoice?.total_amount || 0}
         summarySettings={summarySettings}
@@ -143,6 +170,7 @@ export default function InvoicePaper({
       <footer className="invoice-paper-footer">
         <div className="invoice-footer-left">
           <p className="invoice-thanks">Thank you for your business.</p>
+          <p className="invoice-page-number">Page {pageIndex + 1} of {pages.length}</p>
         </div>
 
         <div className="invoice-footer-branding">
@@ -151,5 +179,5 @@ export default function InvoicePaper({
         </div>
       </footer>
     </article>
-  );
+  ));
 }

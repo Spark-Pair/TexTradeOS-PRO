@@ -139,6 +139,10 @@
 .invoice-paper.invoice-paper.invoice-paper,
 .invoice-paper.invoice-paper.invoice-paper * { font-weight: 600 !important; }
 
+.invoice-page-number {
+  font-size: 8.5px !important;
+}
+
 @media print {
   #invoice-print-clone-root .invoice-paper.invoice-paper.invoice-paper,
   #invoice-print-clone-root .invoice-paper.invoice-paper.invoice-paper * { font-weight: 600 !important; }
