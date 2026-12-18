@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenCheck, CircleDollarSign, Landmark, Loader2, Plus, RefreshCw, UsersRound } from "lucide-react";
+import { BookOpenCheck, CircleDollarSign, Landmark, Loader2, Plus, RefreshCw, Trash2, UsersRound } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import StatCard from "../components/StatCard";
 import TableToolbar from "../components/table/TableToolbar";
@@ -8,9 +8,10 @@ import Modal from "../components/Modal";
 import Input from "../components/Input";
 import Select from "../components/Select";
 import Button from "../components/Button";
+import ConfirmModal from "../components/ConfirmModal";
 import Amount from "../components/Amount";
 import { useToast } from "../context/ToastContext";
-import { createBalanceEntry, fetchBalanceEntries, fetchBankAccounts, fetchCustomers, fetchSuppliers } from "../api/commerce";
+import { createBalanceEntry, deleteBalanceEntry, fetchBalanceEntries, fetchBankAccounts, fetchCustomers, fetchSuppliers } from "../api/commerce";
 
 const PAGE_SIZE = 30;
 const ENTITY_LABELS = { customer: "Customer", supplier: "Supplier", bank_account: "Bank Account" };
@@ -80,6 +81,8 @@ export default function BalanceEntries() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [filters, setFilters] = useState({ name: "", entity_type: "", entry_type: "", direction: "" });
@@ -115,6 +118,21 @@ export default function BalanceEntries() {
     }
   };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteBalanceEntry(deleteTarget._id);
+      await loadData();
+      setDeleteTarget(null);
+      showToast({ type: "success", message: "Balance entry deleted and account balance updated." });
+    } catch (error) {
+      showToast({ type: "error", message: errorMessage(error, "Could not delete balance entry.") });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const filteredEntries = useMemo(() => {
     const term = filters.name.trim().toLowerCase();
     return entries.filter((entry) => (!term || `${entry.entity_name} ${entry.entity_type} ${entry.entry_type} ${entry.description} ${entry.reference} ${entry.notes}`.toLowerCase().includes(term)) && (!filters.entity_type || entry.entity_type === filters.entity_type) && (!filters.entry_type || entry.entry_type === filters.entry_type) && (!filters.direction || entry.direction === filters.direction));
@@ -147,7 +165,7 @@ export default function BalanceEntries() {
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-gray-300 bg-white">
         <TableToolbar currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} onFilter={() => setIsFilterOpen(true)} />
         {loading ? <div className="flex flex-1 items-center justify-center gap-2 text-sm text-gray-500"><Loader2 size={18} className="animate-spin" /> Loading balance entries...</div> : loadError ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><p className="text-sm text-amber-800">{loadError}</p><Button outline icon={RefreshCw} onClick={loadData}>Retry</Button></div> : <>
-          <div className="grid gap-2 overflow-auto p-3 md:hidden">{pageEntries.length ? pageEntries.map((entry) => <article key={`mobile-${entry._id}`} className="rounded-2xl border border-gray-200 bg-white p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold text-gray-800">{entry.entity_name}</p><p className="mt-0.5 text-xs text-gray-500">{ENTITY_LABELS[entry.entity_type]} · {entry.entry_date}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${entry.entry_type === "opening" ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-700"}`}>{entry.entry_type === "opening" ? "Opening" : "Adjustment"}</span></div><p className="mt-2 text-xs text-gray-500">{entry.description}{entry.reference ? ` · ${entry.reference}` : ""}</p><div className="mt-3 flex justify-between border-t border-gray-100 pt-3 text-xs"><span className="text-gray-500">{entry.direction === "debit" ? "Debit" : "Credit"}</span><strong className="text-gray-800"><Amount value={entry.amount} decimals={2} /></strong></div></article>) : <div className="py-12 text-center text-sm text-gray-400">No balance entries found.</div>}</div>
+          <div className="grid gap-2 overflow-auto p-3 md:hidden">{pageEntries.length ? pageEntries.map((entry) => <article key={`mobile-${entry._id}`} className="rounded-2xl border border-gray-200 bg-white p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold text-gray-800">{entry.entity_name}</p><p className="mt-0.5 text-xs text-gray-500">{ENTITY_LABELS[entry.entity_type]} · {entry.entry_date}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${entry.entry_type === "opening" ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-700"}`}>{entry.entry_type === "opening" ? "Opening" : "Adjustment"}</span></div><p className="mt-2 text-xs text-gray-500">{entry.description}{entry.reference ? ` · ${entry.reference}` : ""}</p><div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs"><span className="text-gray-500">{entry.direction === "debit" ? "Debit" : "Credit"}</span><strong className="text-gray-800"><Amount value={entry.amount} decimals={2} /></strong><button type="button" onClick={() => setDeleteTarget(entry)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Delete balance entry for ${entry.entity_name}`} title="Delete entry"><Trash2 size={16} /></button></div></article>) : <div className="py-12 text-center text-sm text-gray-400">No balance entries found.</div>}</div>
           <div ref={tableScrollRef} className="hidden flex-1 overflow-auto md:block">
           <table className="w-full min-w-[900px] border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-gray-100" style={{ boxShadow: "0 1px 0 0 rgba(209,213,219,1)" }}>
@@ -159,6 +177,7 @@ export default function BalanceEntries() {
                 <th className="px-5 py-3.5">Reference / Details</th>
                 <th className="px-5 py-3.5 text-right">Debit</th>
                 <th className="px-5 py-3.5 text-right">Credit</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -170,7 +189,8 @@ export default function BalanceEntries() {
                 <td className="max-w-sm px-5 py-4 text-sm text-gray-600">{entry.reference && <b className="mr-2 text-gray-800">{entry.reference}</b>}{entry.notes || "-"}</td>
                 <td className="px-5 py-4 text-right text-sm font-bold text-teal-800">{entry.direction === "debit" ? <Amount value={entry.amount} decimals={2} /> : "-"}</td>
                 <td className="px-5 py-4 text-right text-sm font-bold text-teal-800">{entry.direction === "credit" ? <Amount value={entry.amount} decimals={2} /> : "-"}</td>
-              </tr>) : <tr><td colSpan={7} className="py-16 text-center text-sm text-gray-400">No balance entries found.</td></tr>}
+                <td className="px-5 py-4 text-right"><button type="button" onClick={() => setDeleteTarget(entry)} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label={`Delete balance entry for ${entry.entity_name}`} title="Delete entry"><Trash2 size={16} /></button></td>
+              </tr>) : <tr><td colSpan={8} className="py-16 text-center text-sm text-gray-400">No balance entries found.</td></tr>}
             </tbody>
           </table>
           </div>
@@ -178,6 +198,7 @@ export default function BalanceEntries() {
       </section>
     </div>
     <BalanceEntryModal isOpen={modalOpen} entities={entities} entries={entries} onClose={() => { if (!saving) setModalOpen(false); }} onSave={saveEntry} saving={saving} />
+    <ConfirmModal isOpen={Boolean(deleteTarget)} onClose={() => { if (!deleting) setDeleteTarget(null); }} onConfirm={confirmDelete} isLoading={deleting} closeOnConfirm={false} title="Delete Balance Entry" message={`Delete this ${deleteTarget?.entry_type === "opening" ? "opening balance" : "adjustment"} for ${deleteTarget?.entity_name || "this account"}? The account balance will be recalculated.`} confirmText="Delete Entry" variant="danger" />
     <FilterDrawer isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} filters={filterConfig} onApply={applyFilters} onReset={resetFilters} />
   </>;
 }

@@ -1,6 +1,6 @@
 # TexTradeOS PRO Frontend
 
-React, Vite, Tailwind, and PWA frontend for TexTradeOS PRO, a product of SparkPair.
+React, Vite, and Tailwind frontend for TexTradeOS PRO, a product of SparkPair.
 
 ## Development
 

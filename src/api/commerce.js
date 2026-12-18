@@ -24,6 +24,7 @@ export const toggleBankAccount = async (id) => unwrap(await apiClient.patch(`/ba
 
 export const fetchBalanceEntries = async () => unwrap(await apiClient.get("/balance-entries"));
 export const createBalanceEntry = async (payload) => unwrap(await apiClient.post("/balance-entries", payload));
+export const deleteBalanceEntry = async (id) => unwrap(await apiClient.delete(`/balance-entries/${id}`));
 
 export const fetchPayments = async (params = {}) => unwrap(await apiClient.get("/payments", { params }));
 export const updatePayment = async (id, payload) => unwrap(await apiClient.put(`/party-payments/${id}`, payload));
