@@ -22,7 +22,7 @@ export function ToastProvider({ children }) {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
-  const showToast = useCallback(({ message, type = "success", duration = 3500, title }) => {
+  const showToast = useCallback(({ message, type = "success", duration = 3500, title, action }) => {
     const text = String(message || "").trim();
     if (!text) return;
     const activeElement = document.activeElement;
@@ -31,7 +31,7 @@ export function ToastProvider({ children }) {
 
     setToasts((current) => {
       const withoutDuplicate = current.filter((toast) => !(toast.message === text && toast.type === resolvedType));
-      return [...withoutDuplicate, { id, message: text, type: resolvedType, title }].slice(-3);
+      return [...withoutDuplicate, { id, message: text, type: resolvedType, title, action }].slice(-3);
     });
     timersRef.current.set(id, window.setTimeout(() => removeToast(id), Math.max(1500, duration)));
 
@@ -77,6 +77,7 @@ export function ToastProvider({ children }) {
                   <div className="min-w-0 flex-1">
                     {toast.title && <p className="text-sm font-semibold text-gray-900">{toast.title}</p>}
                     <p className={`break-words text-sm leading-5 text-gray-700 ${toast.title ? "mt-0.5" : "font-medium"}`}>{toast.message}</p>
+                    {toast.action?.label && typeof toast.action.onClick === "function" && <button type="button" onClick={() => { removeToast(toast.id); toast.action.onClick(); }} className="mt-2 text-sm font-semibold text-teal-700 underline decoration-teal-300 underline-offset-2 hover:text-teal-900">{toast.action.label}</button>}
                   </div>
                   <button type="button" onClick={() => removeToast(toast.id)} className="-mr-1 -mt-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Dismiss notification">
                     <X className="h-4 w-4" />

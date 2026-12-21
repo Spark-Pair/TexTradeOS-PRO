@@ -5,6 +5,10 @@ export const importSetupLicense = (document) => apiClient.post("/setup/license",
 export const fetchSetupCommand = (id) => apiClient.get(`/setup/commands/${id}`);
 
 export const fetchSystemStatus = () => apiClient.get("/system/status");
+export const saveBackupSchedule = (schedule) => apiClient.put("/system/backup-schedule", schedule);
+export const saveBackupDrive = (config) => apiClient.put("/system/backup-drive", config);
+export const verifyBackupDrive = () => apiClient.post("/system/backup-drive/verify");
+export const uploadBackupToDrive = (name) => apiClient.post(`/system/backups/${encodeURIComponent(name)}/drive-upload`);
 export const fetchSystemDiagnostics = () =>
   apiClient.get("/system/diagnostics", { responseType: "blob" });
 export const downloadSystemBackup = (name) =>
