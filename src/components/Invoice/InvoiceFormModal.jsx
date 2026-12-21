@@ -1171,10 +1171,7 @@ export default function InvoiceFormModal({ isOpen, onClose, onAction, invoice = 
                   </Button>
                 </ShortcutTooltip>
               )}
-              {invoice && <label className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600">
-                <span>Invoice date</span>
-                <input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-1.5 text-sm text-gray-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" />
-              </label>}
+              {invoice && <Input label="Invoice date" type="date" required={false} value={invoiceDate} onChange={(event) => setInvoiceDate(event.target.value)} className="rounded-lg border-gray-200 px-2 py-1.5 text-sm" />}
             </div>
             <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {customerMode === "registered" ? (

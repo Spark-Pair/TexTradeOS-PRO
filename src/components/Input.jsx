@@ -76,7 +76,7 @@ const Input = forwardRef(
     };
 
     const handleFocus = (e) => {
-      if (e.target.type === 'date' || e.target.type === 'month') {
+      if (e.target.type === 'date' || e.target.type === 'month' || e.target.type === 'time') {
         try {
           e.target.showPicker();
         } catch {

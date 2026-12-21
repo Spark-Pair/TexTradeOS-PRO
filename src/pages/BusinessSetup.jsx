@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { Building2, Check, FileText, ImageUp, MapPin, Palette, Printer, Save, Trash2 } from "lucide-react";
 import Input from "../components/Input";
+import Checkbox from "../components/Checkbox";
 import Button from "../components/Button";
 import PageHeader from "../components/PageHeader";
 import { useToast } from "../context/ToastContext";
@@ -236,8 +237,8 @@ export default function BusinessSetup() {
                   const hideWhenZero = summarySettings.summary_zero_fields[key] === true;
                   return <div key={key} className={`grid min-h-10 grid-cols-[minmax(0,1fr)_58px_78px] items-center gap-2 px-4 py-2 transition ${visible ? "bg-white" : "bg-gray-50/70"}`}>
                     <span className={`min-w-0 truncate text-xs font-medium ${visible ? "text-gray-700" : "text-gray-400"}`} title={label}>{label}</span>
-                    <label className="grid cursor-pointer place-items-center" title={visible ? "Hide field" : "Show field"}><input type="checkbox" checked={visible} onChange={() => toggleSummaryField(key)} className="h-4 w-4 accent-[#127475]" /><span className="sr-only">Show {label}</span></label>
-                    <label className={`grid place-items-center ${visible ? "cursor-pointer" : "cursor-not-allowed"}`} title="Hide this field when its value is zero"><input type="checkbox" checked={hideWhenZero} disabled={!visible} onChange={() => toggleSummaryZeroField(key)} className="h-4 w-4 accent-[#127475] disabled:opacity-30" /><span className="sr-only">Hide {label} when zero</span></label>
+                    <Checkbox id={`summary-visible-${key}`} checked={visible} onChange={() => toggleSummaryField(key)} label={`Show ${label}`} className="grid place-items-center !gap-0 [&>span:last-child]:sr-only" />
+                    <Checkbox id={`summary-hide-zero-${key}`} checked={hideWhenZero} disabled={!visible} onChange={() => toggleSummaryZeroField(key)} label={`Hide ${label} when zero`} className="grid place-items-center !gap-0 [&>span:last-child]:sr-only" />
                   </div>;
                 })}
               </div>
