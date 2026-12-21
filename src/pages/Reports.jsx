@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   CalendarRange,
@@ -52,6 +53,16 @@ const REPORT_GROUPS = [
         value: "statement",
         category: "supplier",
         description: "Supplier ledger and balance",
+      },
+      {
+        label: "Customer List & Balances",
+        value: "customer_list",
+        description: "All customers, contact details and current balances",
+      },
+      {
+        label: "Supplier List & Balances",
+        value: "supplier_list",
+        description: "All suppliers, contact details and current balances",
       },
       {
         label: "Bank Account Statement",
@@ -115,6 +126,20 @@ const REPORT_GROUPS = [
   },
 ];
 const REPORT_META = {
+  customer_list: {
+    title: "Customer List & Balances",
+    date: () => "",
+    party: (row) => row.customer_name || "Customer",
+    ref: (row) => row.phone_number || "",
+    amount: (row) => row.balance,
+  },
+  supplier_list: {
+    title: "Supplier List & Balances",
+    date: () => "",
+    party: (row) => row.supplier_name || "Supplier",
+    ref: (row) => row.phone_number || "",
+    amount: (row) => row.balance,
+  },
   sales: {
     title: "Sales Report",
     date: (row) => row.invoice_date || row.created_at || row.createdAt,
@@ -172,15 +197,21 @@ const rowsFrom = (result) => {
 };
 const dateKey = (value) => String(value || "").slice(0, 10);
 export default function Reports() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const [category, setCategory] = useState("customer");
-  const [reportType, setReportType] = useState("statement");
+  const dashboardReport = location.state?.dashboardReport;
+  const dashboardReportHandled = useRef("");
+  const [dashboardFocus, setDashboardFocus] = useState(Boolean(dashboardReport));
+  const [activeReportGroup, setActiveReportGroup] = useState(() => REPORT_GROUPS.find((group) => group.items.some((item) => item.value === dashboardReport?.type && (!item.category || item.category === dashboardReport?.category)))?.title || REPORT_GROUPS[0].title);
+  const [category, setCategory] = useState(dashboardReport?.category || "customer");
+  const [reportType, setReportType] = useState(dashboardReport?.type || "statement");
   const [parties, setParties] = useState([]);
   const [partyId, setPartyId] = useState("");
   const [bankAccounts, setBankAccounts] = useState([]);
   const [bankAccountId, setBankAccountId] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom, setDateFrom] = useState(dashboardReport?.date_from || "");
+  const [dateTo, setDateTo] = useState(dashboardReport?.date_to || "");
   const [data, setData] = useState(null);
   const [reportData, setReportData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -257,8 +288,9 @@ export default function Reports() {
       : selected?.[(reportType === "supplier_stock" || category === "supplier") ? "supplier_name" : "customer_name"] || "Account";
   const isLedgerReport = reportType === "statement" || reportType === "bank_statement";
   const isInventoryReport = reportType === "stock" || reportType === "supplier_stock";
+  const isPartyDirectory = reportType === "customer_list" || reportType === "supplier_list";
 
-  const generate = async () => {
+  const generate = useCallback(async () => {
     if (reportType === "statement" && !partyId) {
       setError(`Select a ${category} first`);
       return;
@@ -293,6 +325,12 @@ export default function Reports() {
       } else if (reportType === "bank_statement") {
         setData(await fetchBankAccountStatement(bankAccountId, params));
         setReportData(null);
+      } else if (isPartyDirectory) {
+        const rows = await (reportType === "customer_list" ? fetchCustomers() : fetchSuppliers());
+        const nameField = reportType === "customer_list" ? "customer_name" : "supplier_name";
+        const sorted = [...rows].sort((left, right) => String(left[nameField] || "").localeCompare(String(right[nameField] || "")));
+        setReportData({ type: reportType, rows: sorted, dateFrom: "", dateTo: "" });
+        setData(null);
       } else {
         const source = {
           sales: () => fetchInvoices({ page: 1, limit: 5000 }),
@@ -331,7 +369,17 @@ export default function Reports() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [bankAccountId, category, dateFrom, dateTo, isInventoryReport, isPartyDirectory, partyId, reportType, selectedName]);
+
+  useEffect(() => {
+    const request = location.state?.dashboardReport;
+    if (!request) return;
+    const requestKey = `${location.key}:${request.type}:${request.date_from || ""}:${request.date_to || ""}`;
+    if (dashboardReportHandled.current === requestKey) return;
+    dashboardReportHandled.current = requestKey;
+    void generate();
+    navigate(location.pathname, { replace: true, state: null });
+  }, [generate, location.key, location.pathname, location.state, navigate]);
 
   const clearPreview = () => {
     setData(null);
@@ -369,68 +417,45 @@ export default function Reports() {
         item.value === reportType &&
         (!item.category || item.category === category),
     ) || REPORT_GROUPS[0].items[0];
+  const selectedGroup = REPORT_GROUPS.find((group) => group.title === activeReportGroup) || REPORT_GROUPS[0];
+  const chooseReport = (item, group = selectedGroup) => {
+    setReportType(item.value);
+    setActiveReportGroup(group.title);
+    if (item.category) setCategory(item.category);
+    clearPreview();
+    setError("");
+  };
 
   return (
     <div className="reports-page relative z-10 mx-auto flex h-full min-h-0 max-w-7xl flex-col overflow-hidden">
       <PageHeader
-        title="Reporting"
-        subtitle="Simple business reports and account statements, ready to print."
+        title={dashboardFocus ? selectedReport.label : "Reporting"}
+        subtitle={dashboardFocus ? (loading ? "Preparing dashboard report..." : "Dashboard detail - ready to view or print") : "Simple business reports and account statements, ready to print."}
+        rightContent={dashboardFocus ? <div className="flex gap-2"><Button size="sm" outline onClick={() => navigate("/dashboard")}>Back to Dashboard</Button><Button size="sm" onClick={() => { setDashboardFocus(false); clearPreview(); }}>Change report</Button></div> : null}
       />
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {!dashboardFocus && <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {REPORT_GROUPS.map((group) => {
               const GroupIcon = group.icon;
-              return (
-                <section
-                  key={group.title}
-                  className="flex h-[300px] flex-col rounded-3xl border border-gray-300 bg-white p-4 sm:p-5"
-                >
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-[#127475]">
-                      <GroupIcon size={17} />
-                    </span>
-                    <h2 className="text-sm font-semibold text-gray-800">
-                      {group.title}
-                    </h2>
-                  </div>
-                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                    {group.items.map((item) => {
-                      const active =
-                        item.value === reportType &&
-                        (!item.category || item.category === category);
-                      return (
-                        <button
-                          key={`${item.value}-${item.category || "all"}`}
-                          type="button"
-                          onClick={() => {
-                            setReportType(item.value);
-                            if (item.category) setCategory(item.category);
-                            clearPreview();
-                            setError("");
-                          }}
-                          className={`flex w-full min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${active ? "border-teal-200 bg-teal-50/70" : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"}`}
-                        >
-                          <span
-                            className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${active ? "bg-teal-600" : "bg-gray-300"}`}
-                          />
-                          <span className="min-w-0">
-                            <span className="block truncate text-xs font-semibold text-gray-800">
-                              {item.label}
-                            </span>
-                            <span className="mt-0.5 block text-[10px] leading-4 text-gray-500">
-                              {item.description}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
+              return <section key={group.title} className="flex h-[300px] flex-col rounded-3xl border border-gray-300 bg-white p-4 sm:p-5">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[#127475]"><GroupIcon size={17} /></span>
+                  <h2 className="text-sm font-semibold text-gray-800">{group.title}</h2>
+                </div>
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                  {group.items.map((item) => {
+                    const active = item.value === reportType && (!item.category || item.category === category);
+                    return <button key={`${item.value}-${item.category || "all"}`} type="button" onClick={() => chooseReport(item, group)} aria-pressed={active} className={`flex w-full min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${active ? "border-teal-200 bg-teal-50/70" : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
+                      <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${active ? "bg-teal-600" : "bg-gray-300"}`} />
+                      <span className="min-w-0"><span className="block truncate text-xs font-semibold text-gray-800">{item.label}</span><span className="mt-0.5 block text-[10px] leading-4 text-gray-500">{item.description}</span></span>
+                    </button>;
+                  })}
+                </div>
+              </section>;
             })}
-          </div>
-          <section className="overflow-hidden rounded-3xl border border-gray-300 bg-white">
+          </div>}
+          {!dashboardFocus && <section className="overflow-hidden rounded-3xl border border-gray-300 bg-white">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-300 bg-gray-100 px-5 py-4 sm:px-6">
               <div className="flex items-center gap-2">
                 <div className="rounded-xl bg-teal-50 p-2 text-[#127475]">
@@ -446,10 +471,12 @@ export default function Reports() {
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-medium text-gray-500">
-                {isLedgerReport
+              {isLedgerReport
                   ? "Blank dates show full account history"
                   : reportType === "stock" || reportType === "supplier_stock"
                     ? "Stock balances are current"
+                    : isPartyDirectory
+                      ? "All accounts · Current balances"
                     : "Dates are optional"}
               </div>
             </div>
@@ -475,7 +502,7 @@ export default function Reports() {
                 />
               )}
               {reportType === "bank_statement" && <Select label="Bank Account" options={bankAccountOptions} value={bankAccountId} disabled={partiesLoading} placeholder={partiesLoading ? "Loading accounts..." : "Select bank account"} onChange={(value) => { setBankAccountId(value); clearPreview(); setError(""); }} />}
-              {!isInventoryReport && <DateField
+              {!isInventoryReport && !isPartyDirectory && <DateField
                 label="From Date"
                 value={dateFrom}
                 onChange={(value) => {
@@ -483,7 +510,7 @@ export default function Reports() {
                   clearPreview();
                 }}
               />}
-              {!isInventoryReport && <DateField
+              {!isInventoryReport && !isPartyDirectory && <DateField
                 label="To Date"
                 value={dateTo}
                 onChange={(value) => {
@@ -510,8 +537,8 @@ export default function Reports() {
                 {error}
               </div>
             )}
-          </section>
-          {!data && !reportData && !loading && (
+          </section>}
+          {!dashboardFocus && !data && !reportData && !loading && (
             <section className="flex min-h-28 items-center gap-4 rounded-3xl border border-gray-300 bg-white px-5 py-5 sm:px-6">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-500">
                 <FileText size={19} />
@@ -534,6 +561,7 @@ export default function Reports() {
               </div>
             </section>
           )}
+          {dashboardFocus && error && <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{error}</div>}
           {loading && (
             <div className="flex min-h-64 items-center justify-center gap-2 rounded-3xl border border-gray-300 bg-white text-sm text-gray-500">
               <Loader2 size={18} className="animate-spin" />
@@ -612,6 +640,9 @@ function OperationalReport({ data, business, onPrint }) {
   const meta = REPORT_META[data.type];
   const stock = data.type === "stock";
   const supplierStock = data.type === "supplier_stock";
+  const customerList = data.type === "customer_list";
+  const supplierList = data.type === "supplier_list";
+  const partyDirectory = customerList || supplierList;
   const inventory = stock || supplierStock;
   const total = data.rows.reduce(
     (sum, row) => sum + Number(meta.amount(row) || 0),
@@ -628,7 +659,7 @@ function OperationalReport({ data, business, onPrint }) {
         <div>
           <h2 className="text-sm font-bold text-gray-900">{meta.title}</h2>
           <p className="mt-1 text-xs text-gray-500">
-            {supplierStock ? `Supplier: ${data.supplierName || "Selected supplier"} · Current available stock` : inventory
+            {partyDirectory ? `All ${customerList ? "customers" : "suppliers"} · Current balances` : supplierStock ? `Supplier: ${data.supplierName || "Selected supplier"} · Current available stock` : inventory
               ? "Current available stock"
               : `${dateFromLabel(data.rows, meta)} · ${data.rows.length} records`}
           </p>
@@ -644,11 +675,11 @@ function OperationalReport({ data, business, onPrint }) {
       </div>
       <div className="grid grid-cols-2 gap-px border-b border-gray-200 bg-gray-200 sm:grid-cols-3">
         <Metric
-          label={supplierStock ? "Stock Items" : stock ? "Articles" : "Records"}
+          label={supplierStock ? "Stock Items" : stock ? "Articles" : customerList ? "Customers" : supplierList ? "Suppliers" : "Records"}
           value={data.rows.length.toLocaleString()}
         />
         <Metric
-          label={inventory ? "Stock Pieces" : "Total Amount"}
+          label={inventory ? "Stock Pieces" : partyDirectory ? "Total Balance" : "Total Amount"}
           value={
             inventory
               ? data.rows
@@ -705,15 +736,13 @@ function Metric({ label, value, highlight = false }) {
 }
 function DateField({ label, value, onChange }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm text-gray-700">{label}</span>
-      <input
-        type="date"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-[42px] w-full rounded-xl border border-gray-400 bg-gray-50 px-3 text-sm text-gray-800 outline-none transition hover:border-gray-500 focus:border-teal-400 focus:ring-2 focus:ring-teal-300"
-      />
-    </label>
+    <Input
+      label={label}
+      type="date"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className="h-[42px] rounded-xl border-gray-400 bg-gray-50 px-3 text-sm text-gray-800 hover:border-gray-500 focus:border-teal-400 focus:ring-2 focus:ring-teal-300"
+    />
   );
 }
 function Summary({ label, value, highlight }) {

@@ -12,6 +12,9 @@ const date = (value) =>
 export default function OperationalReportPaper({ data, business, meta }) {
   const stock = data.type === "stock";
   const supplierStock = data.type === "supplier_stock";
+  const customerList = data.type === "customer_list";
+  const supplierList = data.type === "supplier_list";
+  const partyDirectory = customerList || supplierList;
   const inventory = stock || supplierStock;
   const rows = data.rows || [];
   const total = rows.reduce(
@@ -58,7 +61,7 @@ export default function OperationalReportPaper({ data, business, meta }) {
             <div>
               <b>PERIOD</b>
               <strong>
-                {supplierStock ? `Current stock · ${data.supplierName || "Selected supplier"}` : stock ? "Current stock" : `${date(from)} — ${date(to)}`}
+                {supplierStock ? `Current stock · ${data.supplierName || "Selected supplier"}` : stock ? "Current stock" : partyDirectory ? `All ${customerList ? "customers" : "suppliers"}` : `${date(from)} — ${date(to)}`}
               </strong>
             </div>
           </div>
@@ -69,7 +72,7 @@ export default function OperationalReportPaper({ data, business, meta }) {
           <div>
             <p>
               <b>{rows.length.toLocaleString()}</b>
-              <small>{supplierStock ? "Stock items" : stock ? "Articles" : "Records"}</small>
+              <small>{supplierStock ? "Stock items" : stock ? "Articles" : customerList ? "Customers" : supplierList ? "Suppliers" : "Records"}</small>
             </p>
             {inventory && (
               <p>
@@ -83,7 +86,7 @@ export default function OperationalReportPaper({ data, business, meta }) {
             )}
             <p>
               <b>{money(total)}</b>
-              <small>{inventory ? "Stock cost value" : "Grand total"}</small>
+              <small>{inventory ? "Stock cost value" : partyDirectory ? "Total balance" : "Grand total"}</small>
             </p>
           </div>
         </section>
@@ -91,7 +94,16 @@ export default function OperationalReportPaper({ data, business, meta }) {
         <table className="report-paper-ledger">
           <thead>
             <tr>
-              {supplierStock ? (
+              {partyDirectory ? (
+                <>
+                  <th>{customerList ? "Customer" : "Supplier"}</th>
+                  <th>Contact person</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th>Balance</th>
+                  <th>Status</th>
+                </>
+              ) : supplierStock ? (
                 <>
                   <th>Article</th>
                   <th>Description</th>
@@ -129,7 +141,16 @@ export default function OperationalReportPaper({ data, business, meta }) {
                     row._id || row.id || `${meta.ref(row) || "record"}-${index}`
                   }
                 >
-                  {supplierStock ? (
+                  {partyDirectory ? (
+                    <>
+                      <td><b>{customerList ? row.customer_name || "-" : row.supplier_name || "-"}</b></td>
+                      <td>{row.person_name || "-"}</td>
+                      <td>{row.phone_number || "-"}</td>
+                      <td>{[row.address, row.city].filter(Boolean).join(", ") || "-"}</td>
+                      <td className="report-paper-number"><b>{money(row.balance)}</b></td>
+                      <td>{row.isActive ? "Active" : "Inactive"}</td>
+                    </>
+                  ) : supplierStock ? (
                     <>
                       <td><b>{row.article_no || "-"}</b></td>
                       <td>{row.description || "-"}</td>
@@ -175,7 +196,7 @@ export default function OperationalReportPaper({ data, business, meta }) {
               ))
             ) : (
               <tr>
-                <td colSpan={supplierStock ? 7 : stock ? 7 : 4} className="report-paper-empty">
+                <td colSpan={partyDirectory ? 6 : supplierStock ? 7 : stock ? 7 : 4} className="report-paper-empty">
                   No records found for this period.
                 </td>
               </tr>
@@ -184,8 +205,9 @@ export default function OperationalReportPaper({ data, business, meta }) {
           {!inventory && rows.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan="3">Grand Total</td>
+                <td colSpan={partyDirectory ? 4 : 3}>{partyDirectory ? "Total balance" : "Grand Total"}</td>
                 <td className="report-paper-number">{money(total)}</td>
+                {partyDirectory && <td />}
               </tr>
             </tfoot>
           )}
