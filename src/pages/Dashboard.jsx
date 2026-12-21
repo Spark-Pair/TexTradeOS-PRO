@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -351,6 +352,7 @@ function SummaryTable({ summary, view, search }) {
 }
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState(""),
@@ -366,7 +368,8 @@ export default function Dashboard() {
     [chartPreset, setChartPreset] = useState("last7"),
     [customFrom, setCustomFrom] = useState(""),
     [customTo, setCustomTo] = useState(""),
-    [chartError, setChartError] = useState("");
+    [chartError, setChartError] = useState(""),
+    [detailPreview, setDetailPreview] = useState(null);
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
@@ -492,6 +495,7 @@ export default function Dashboard() {
   const value = (n, d = 0) =>
     loading ? "..." : loadError || n === null ? "—" : formatNumbers(n, d);
   const owner = summary?.owner || {};
+  const openReport = (type, range) => navigate("/reports", { state: { dashboardReport: { type, ...(range || {}) } } });
   const applyChartRange = async (range, preset) => {
     try {
       setChartLoading(true);
@@ -553,6 +557,7 @@ export default function Dashboard() {
               icon={TrendingUp}
               variant="success"
               negative={Number(owner.todaySales) < 0}
+              onClick={() => openReport("sales", dayRange(1))}
             />
             <StatCard
               label="Sold This Month"
@@ -560,6 +565,7 @@ export default function Dashboard() {
               meta={`${Number(owner.comparisons?.monthSales || 0) > 0 ? "+" : ""}${formatNumbers(owner.comparisons?.monthSales || 0, 0)}%`}
               icon={TrendingUp}
               negative={Number(owner.monthSales) < 0}
+              onClick={() => openReport("sales", monthRange(selectedMonth))}
             />
             <StatCard
               label="Cash Collected"
@@ -568,6 +574,7 @@ export default function Dashboard() {
               icon={CircleDollarSign}
               variant="success"
               negative={Number(owner.monthReceived) < 0}
+              onClick={() => openReport("payments", monthRange(selectedMonth))}
             />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
@@ -577,6 +584,7 @@ export default function Dashboard() {
               icon={ArrowDownLeft}
               variant="warning"
               negative={Number(summary?.snapshot?.currentReceivables) < 0}
+              onClick={() => openReport("customer_list")}
             />
             <StatCard
               label="Current Payables"
@@ -584,12 +592,14 @@ export default function Dashboard() {
               icon={ArrowUpRight}
               variant="danger"
               negative={Number(summary?.snapshot?.currentPayables) < 0}
+              onClick={() => openReport("supplier_list")}
             />
             <StatCard
               label="Stock Cost Value"
               value={value(summary?.snapshot?.currentStockPurchase, 2)}
               icon={Boxes}
               negative={Number(summary?.snapshot?.currentStockPurchase) < 0}
+              onClick={() => openReport("stock")}
             />
             <StatCard
               label="Stock Sale Value"
@@ -597,6 +607,7 @@ export default function Dashboard() {
               icon={CircleDollarSign}
               variant="success"
               negative={Number(summary?.snapshot?.currentStockSales) < 0}
+              onClick={() => openReport("stock")}
             />
           </div>
         </div>
@@ -640,41 +651,50 @@ export default function Dashboard() {
                     summary?.snapshot?.invoices?.count,
                     summary?.snapshot?.invoices?.amount,
                     "text-teal-700",
+                    () => openReport("sales", monthRange(selectedMonth)),
                   ],
                   [
                     "Cash Received",
                     summary?.snapshot?.paymentsReceived?.count,
                     summary?.snapshot?.paymentsReceived?.amount,
                     "text-emerald-700",
+                    () => openReport("payments", monthRange(selectedMonth)),
                   ],
                   [
                     "Unpaid Invoices",
                     summary?.snapshot?.outstanding?.count,
                     summary?.snapshot?.outstanding?.amount,
                     "text-amber-700",
+                    () => setDetailPreview({ title: "Unpaid Invoices", rows: (summary?.details?.invoices || []).filter((invoice) => Number(invoice.balance_amount || 0) > 0) }),
                   ],
                   [
                     "Purchases",
                     summary?.snapshot?.purchases?.count,
                     summary?.snapshot?.purchases?.amount,
                     "text-orange-700",
+                    () => openReport("purchases", monthRange(selectedMonth)),
                   ],
                   [
                     "Supplier Payments",
                     summary?.snapshot?.supplierPayments?.count,
                     summary?.snapshot?.supplierPayments?.amount,
                     "text-rose-600",
+                    () => openReport("payments", monthRange(selectedMonth)),
                   ],
                   [
                     "Expenses",
                     summary?.snapshot?.expenses?.count,
                     summary?.snapshot?.expenses?.amount,
                     "text-red-700",
+                    () => openReport("expenses", monthRange(selectedMonth)),
                   ],
-                ].map(([label, count, amount, color]) => (
-                  <div
+                ].map(([label, count, amount, color, onClick]) => (
+                  <button
+                    type="button"
                     key={label}
-                    className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(90px,auto)_2.5rem] items-center gap-3 px-5"
+                    onClick={onClick}
+                    disabled={loading}
+                    className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(90px,auto)_2.5rem] items-center gap-3 px-5 text-left transition hover:bg-teal-50/60 focus-visible:bg-teal-50/60 focus-visible:outline-none disabled:cursor-default"
                   >
                     <span className="text-sm text-gray-600">{label}</span>
                     <span className="whitespace-nowrap text-right text-xs tabular-nums text-gray-400">
@@ -685,7 +705,7 @@ export default function Dashboard() {
                     >
                       {formatNumbers(summaryNumber(count), 0)}
                     </strong>
-                  </div>
+                  </button>
                 ))}
               </div>
             </Section>
@@ -767,6 +787,16 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      <Modal
+        isOpen={Boolean(detailPreview)}
+        onClose={() => setDetailPreview(null)}
+        maxWidth="max-w-5xl"
+        title={detailPreview?.title || "Details"}
+        subtitle={`Selected month · ${detailPreview?.rows?.length || 0} records`}
+        footer={<div className="flex justify-end"><Button variant="secondary" outline onClick={() => setDetailPreview(null)}>Close</Button></div>}
+      >
+        {!detailPreview?.rows?.length ? <EmptyState message="No unpaid invoices in this month." /> : <div className="overflow-x-auto"><table className="w-full min-w-[680px]"><thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-medium uppercase text-gray-500"><tr><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Invoice total</th><th className="px-4 py-3 text-right">Balance due</th></tr></thead><tbody className="divide-y divide-gray-100">{detailPreview.rows.map((invoice) => <tr key={invoice.invoice_number}><td className="px-4 py-3 text-sm font-medium text-gray-800">{invoice.invoice_number}</td><td className="px-4 py-3 text-sm text-gray-700">{invoice.customer_name}</td><td className="px-4 py-3 text-sm text-gray-500">{formatDate(invoice.invoice_date, "DD MMM yyyy")}</td><td className="px-4 py-3 text-right text-sm text-gray-600"><Amount value={invoice.total_amount} /></td><td className="px-4 py-3 text-right text-sm font-semibold text-amber-700"><Amount value={invoice.balance_amount} /></td></tr>)}</tbody></table></div>}
+      </Modal>
       <Modal
         isOpen={chartModalOpen}
         onClose={() => setChartModalOpen(false)}
